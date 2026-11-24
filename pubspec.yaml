@@ -1,0 +1,43 @@
+name: api_keychain
+description: "Simple, secure Material 3 vault for API keys."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cryptography: ^2.9.0
+  path_provider: ^2.1.6
+  # 1.9.0 fails to compile against the Android Gradle setup of Flutter 3.41;
+  # 2.x needs Dart 3.12. Revisit when upgrading Flutter.
+  dynamic_color: ">=1.8.1 <1.9.0"
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+
+# Regenerate with: dart run flutter_launcher_icons
+flutter_launcher_icons:
+  image_path: assets/icon.png
+  android: true
+  adaptive_icon_background: "#0d9488"
+  adaptive_icon_foreground: assets/icon_foreground.png
+  min_sdk_android: 21
+  ios: true
+  remove_alpha_ios: true
+  background_color_ios: "#0d9488"
+  windows:
+    generate: true
+    image_path: assets/icon.png
+    icon_size: 256
+  macos:
+    generate: true
+    image_path: assets/icon.png

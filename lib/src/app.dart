@@ -1,0 +1,105 @@
+import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'ui/auth_screens.dart';
+import 'ui/vault_screen.dart';
+import 'vault/vault_controller.dart';
+
+const _seed = Color(0xFF0D9488);
+
+class ApiKeychainApp extends StatefulWidget {
+  const ApiKeychainApp({super.key, required this.controller});
+
+  final VaultController controller;
+
+  @override
+  State<ApiKeychainApp> createState() => _ApiKeychainAppState();
+}
+
+class _ApiKeychainAppState extends State<ApiKeychainApp> {
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  late final AppLifecycleListener _lifecycle;
+  VaultStatus _lastStatus = VaultStatus.loading;
+
+  VaultController get _vault => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _vault.addListener(_onVaultChanged);
+    _lifecycle = AppLifecycleListener(onResume: _vault.checkAutoLock);
+    HardwareKeyboard.instance.addHandler(_onKey);
+  }
+
+  @override
+  void dispose() {
+    _vault.removeListener(_onVaultChanged);
+    _lifecycle.dispose();
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    super.dispose();
+  }
+
+  bool _onKey(KeyEvent event) {
+    _vault.recordActivity();
+    return false;
+  }
+
+  void _onVaultChanged() {
+    // On lock, drop every screen and dialog that might show decrypted data.
+    if (_lastStatus == VaultStatus.unlocked &&
+        _vault.status != VaultStatus.unlocked) {
+      _navigatorKey.currentState?.popUntil((route) => route.isFirst);
+    }
+    _lastStatus = _vault.status;
+  }
+
+  ThemeData _theme(ColorScheme? dynamicScheme, Brightness brightness) {
+    final scheme =
+        dynamicScheme?.harmonized() ??
+        ColorScheme.fromSeed(seedColor: _seed, brightness: brightness);
+    return ThemeData(
+      colorScheme: scheme,
+      useMaterial3: true,
+      visualDensity: VisualDensity.adaptivePlatformDensity,
+      inputDecorationTheme: const InputDecorationTheme(
+        border: OutlineInputBorder(),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DynamicColorBuilder(
+      builder: (light, dark) => MaterialApp(
+        title: 'API Keychain',
+        debugShowCheckedModeBanner: false,
+        navigatorKey: _navigatorKey,
+        theme: _theme(light, Brightness.light),
+        darkTheme: _theme(dark, Brightness.dark),
+        builder: (context, child) => Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => _vault.recordActivity(),
+          child: child,
+        ),
+        home: ListenableBuilder(
+          listenable: _vault,
+          builder: (context, _) => AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            child: switch (_vault.status) {
+              VaultStatus.loading => const Scaffold(
+                body: Center(child: CircularProgressIndicator()),
+              ),
+              VaultStatus.noVault => SetupScreen(vault: _vault),
+              VaultStatus.locked => UnlockScreen(vault: _vault),
+              VaultStatus.unlocked => VaultScreen(vault: _vault),
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
