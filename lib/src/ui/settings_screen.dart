@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../backup_platform.dart';
 import '../vault/api_key_entry.dart';
 import '../vault/vault_controller.dart';
+import 'backup_flows.dart';
 import 'password_field.dart';
 
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.vault});
+  const SettingsScreen({super.key, required this.vault, required this.backup});
 
   final VaultController vault;
+  final BackupPlatform backup;
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +89,27 @@ class SettingsScreen extends StatelessWidget {
                     title: const Text('Lock now'),
                     onTap: vault.lock,
                   ),
+                  header('Backup'),
+                  ListTile(
+                    enabled: vault.entries.isNotEmpty,
+                    leading: const Icon(Icons.file_upload_outlined),
+                    title: const Text('Export encrypted backup'),
+                    subtitle: Text(
+                      vault.entries.isEmpty
+                          ? 'No keys to export yet'
+                          : 'Needs your fingerprint, face, screen lock or '
+                                'master password',
+                    ),
+                    onTap: () => exportVault(context, vault, backup),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.file_download_outlined),
+                    title: const Text('Import backup'),
+                    subtitle: const Text(
+                      'Add keys from an export file. Nothing is deleted.',
+                    ),
+                    onTap: () => importVault(context, vault, backup),
+                  ),
                   header('Storage'),
                   ListTile(
                     leading: const Icon(Icons.folder_outlined),
@@ -104,7 +128,8 @@ class SettingsScreen extends StatelessWidget {
                     title: Text('Encryption'),
                     subtitle: Text(
                       'AES-256-GCM. Key derived from your master password '
-                      'with Argon2id. Nothing leaves this device.',
+                      'with Argon2id. Nothing leaves this device unless you '
+                      'export it.',
                     ),
                   ),
                   const SizedBox(height: 24),

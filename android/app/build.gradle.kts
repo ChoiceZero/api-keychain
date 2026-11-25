@@ -42,3 +42,8 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // AppCompat themes for local_auth's biometric prompt on Android 8 and below.
+    implementation("androidx.appcompat:appcompat:1.7.1")
+}

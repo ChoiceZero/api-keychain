@@ -2,6 +2,7 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'backup_platform.dart';
 import 'ui/auth_screens.dart';
 import 'ui/vault_screen.dart';
 import 'vault/vault_controller.dart';
@@ -9,9 +10,12 @@ import 'vault/vault_controller.dart';
 const _seed = Color(0xFF0D9488);
 
 class ApiKeychainApp extends StatefulWidget {
-  const ApiKeychainApp({super.key, required this.controller});
+  const ApiKeychainApp({super.key, required this.controller, this.backup});
 
   final VaultController controller;
+
+  /// Defaults to [BackupPlatform.system].
+  final BackupPlatform? backup;
 
   @override
   State<ApiKeychainApp> createState() => _ApiKeychainAppState();
@@ -95,7 +99,10 @@ class _ApiKeychainAppState extends State<ApiKeychainApp> {
               ),
               VaultStatus.noVault => SetupScreen(vault: _vault),
               VaultStatus.locked => UnlockScreen(vault: _vault),
-              VaultStatus.unlocked => VaultScreen(vault: _vault),
+              VaultStatus.unlocked => VaultScreen(
+                vault: _vault,
+                backup: widget.backup ?? BackupPlatform.system,
+              ),
             },
           ),
         ),

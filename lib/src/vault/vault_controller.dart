@@ -105,18 +105,89 @@ class VaultController extends ChangeNotifier {
     await _persist();
   }
 
-  /// Returns false if [current] is wrong.
-  Future<bool> changePassword(String current, String next) async {
+  /// Whether [password] is the master password of the open vault.
+  Future<bool> verifyPassword(String password) async {
     _requireUnlocked();
     await _saveChain;
     try {
-      await VaultCrypto.open(_cachedFile!, current);
+      await VaultCrypto.open(_cachedFile!, password);
+      return true;
     } on WrongPasswordException {
       return false;
     }
+  }
+
+  /// Returns false if [current] is wrong.
+  Future<bool> changePassword(String current, String next) async {
+    if (!await verifyPassword(current)) return false;
     _session = await VaultCrypto.rewrap(_session!, next, params: kdfParams);
     await _persist();
     return true;
+  }
+
+  /// Encrypts every entry into a standalone export file protected by
+  /// [password]. The export has its own data key, so it shares nothing with
+  /// the live vault and stays readable after the master password changes.
+  Future<String> exportEntries(String password) async {
+    _requireUnlocked();
+    final entries = _entries;
+    final session = await VaultCrypto.create(password, params: kdfParams);
+    return VaultCrypto.seal(session, {
+      'entries': entries.map((e) => e.toJson()).toList(),
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
+    }, revision: 1);
+  }
+
+  /// Decrypts an export (or a copy of a vault file). Throws
+  /// [WrongPasswordException] or [VaultFormatException].
+  Future<List<ApiKeyEntry>> readExport(String contents, String password) async {
+    final opened = await VaultCrypto.open(contents, password);
+    try {
+      return (opened.payload['entries'] as List<dynamic>? ?? const [])
+          .map((e) => ApiKeyEntry.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      throw const VaultFormatException('Export contains invalid entries');
+    }
+  }
+
+  /// What [importEntries] would do with [incoming], without changing anything.
+  ImportSummary previewImport(List<ApiKeyEntry> incoming) {
+    _requireUnlocked();
+    return _merge(incoming).$2;
+  }
+
+  /// Merges [incoming] into the vault. New entries are added; an entry that
+  /// exists in both keeps whichever copy was edited last. Nothing is deleted.
+  Future<ImportSummary> importEntries(List<ApiKeyEntry> incoming) async {
+    _requireUnlocked();
+    final (merged, summary) = _merge(incoming);
+    if (summary.added + summary.updated == 0) return summary;
+    _entries = _sorted(merged);
+    notifyListeners();
+    await _persist();
+    return summary;
+  }
+
+  (List<ApiKeyEntry>, ImportSummary) _merge(List<ApiKeyEntry> incoming) {
+    final byId = {for (final e in _entries) e.id: e};
+    var added = 0, updated = 0, unchanged = 0;
+    for (final e in incoming) {
+      final current = byId[e.id];
+      if (current == null) {
+        added++;
+      } else if (e.updatedAt.isAfter(current.updatedAt)) {
+        updated++;
+      } else {
+        unchanged++;
+        continue;
+      }
+      byId[e.id] = e;
+    }
+    return (
+      byId.values.toList(),
+      ImportSummary(added: added, updated: updated, unchanged: unchanged),
+    );
   }
 
   /// Call on any user interaction to postpone auto-lock.
@@ -174,4 +245,15 @@ class VaultController extends ChangeNotifier {
     _lockTimer?.cancel();
     super.dispose();
   }
+}
+
+class ImportSummary {
+  const ImportSummary({
+    required this.added,
+    required this.updated,
+    required this.unchanged,
+  });
+  final int added;
+  final int updated;
+  final int unchanged;
 }

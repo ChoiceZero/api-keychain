@@ -164,6 +164,84 @@ void main() {
       expect(await vault.unlock('second-pass'), isTrue);
       expect(vault.entries.single.name, 'K');
     });
+
+    test('export is encrypted under its own password', () async {
+      await vault.create('master-pass');
+      await vault.upsert(
+        ApiKeyEntry.create(name: 'K', secret: 'sk-live-EXPORTED-SECRET'),
+      );
+      final file = await vault.exportEntries('export-pass');
+      expect(file, isNot(contains('EXPORTED-SECRET')));
+      expect(
+        () => vault.readExport(file, 'master-pass'),
+        throwsA(isA<WrongPasswordException>()),
+      );
+      final read = await vault.readExport(file, 'export-pass');
+      expect(read.single.secret, 'sk-live-EXPORTED-SECRET');
+
+      // Changing the master password leaves old exports readable.
+      await vault.changePassword('master-pass', 'master-pass-2');
+      expect(await vault.readExport(file, 'export-pass'), hasLength(1));
+    });
+
+    test('verifyPassword checks the master password', () async {
+      await vault.create('master-pass');
+      expect(await vault.verifyPassword('master-pass'), isTrue);
+      expect(await vault.verifyPassword('master-pas'), isFalse);
+      vault.lock();
+      expect(() => vault.verifyPassword('master-pass'), throwsStateError);
+      expect(() => vault.exportEntries('x' * 8), throwsStateError);
+    });
+
+    test(
+      'import adds new keys, keeps the newer copy, deletes nothing',
+      () async {
+        await vault.create('master-pass');
+        final shared = ApiKeyEntry.create(name: 'Shared', secret: 'old');
+        final stale = ApiKeyEntry.create(name: 'Stale', secret: 'vault-newer');
+        final onlyHere = ApiKeyEntry.create(name: 'Only here', secret: 'h');
+        await vault.upsert(shared);
+        await vault.upsert(onlyHere);
+
+        // The export has a newer "Shared", an older "Stale" and a new key.
+        final newerShared = ApiKeyEntry(
+          id: shared.id,
+          name: 'Shared',
+          secret: 'new',
+          createdAt: shared.createdAt,
+          updatedAt: shared.updatedAt.add(const Duration(minutes: 1)),
+        );
+        final olderStale = ApiKeyEntry(
+          id: stale.id,
+          name: 'Stale',
+          secret: 'export-older',
+          createdAt: stale.createdAt,
+          updatedAt: stale.updatedAt.subtract(const Duration(minutes: 1)),
+        );
+        await vault.upsert(stale);
+        final fresh = ApiKeyEntry.create(name: 'Fresh', secret: 'f');
+        final incoming = [newerShared, olderStale, fresh];
+
+        final preview = vault.previewImport(incoming);
+        expect(vault.entries, hasLength(3), reason: 'preview changes nothing');
+        expect((preview.added, preview.updated, preview.unchanged), (1, 1, 1));
+
+        final done = await vault.importEntries(incoming);
+        expect((done.added, done.updated, done.unchanged), (1, 1, 1));
+        String secretOf(String name) =>
+            vault.entries.firstWhere((e) => e.name == name).secret;
+        expect(vault.entries, hasLength(4));
+        expect(secretOf('Shared'), 'new');
+        expect(secretOf('Stale'), 'vault-newer');
+        expect(secretOf('Only here'), 'h');
+        expect(secretOf('Fresh'), 'f');
+
+        // The merge was saved.
+        vault.lock();
+        await vault.unlock('master-pass');
+        expect(vault.entries, hasLength(4));
+      },
+    );
   });
 
   test('maskedSecret hides short secrets entirely', () {
