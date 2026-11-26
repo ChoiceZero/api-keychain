@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../backup_platform.dart';
 import '../secure_clipboard.dart';
 import '../vault/api_key_entry.dart';
 import '../vault/vault_controller.dart';
@@ -31,9 +32,10 @@ Future<void> copySecret(
 }
 
 class VaultScreen extends StatefulWidget {
-  const VaultScreen({super.key, required this.vault});
+  const VaultScreen({super.key, required this.vault, required this.backup});
 
   final VaultController vault;
+  final BackupPlatform backup;
 
   @override
   State<VaultScreen> createState() => _VaultScreenState();
@@ -55,7 +57,9 @@ class _VaultScreenState extends State<VaultScreen> {
 
   void _openSettings() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => SettingsScreen(vault: _vault)),
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(vault: _vault, backup: widget.backup),
+      ),
     );
   }
 

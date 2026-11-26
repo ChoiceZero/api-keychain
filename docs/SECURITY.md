@@ -26,6 +26,30 @@ DEK ──AES-256-GCM──▶ payload    = Enc({entries, settings})
 
 Implementation: `lib/src/vault/vault_crypto.dart`, tests in `test/vault_test.dart`.
 
+## Export and import
+
+- **Export is gated.** Before exporting, the OS must confirm the device owner
+  (fingerprint, face, or the device PIN/pattern/password, via `local_auth`).
+  Where it can't check (Linux, no screen lock set, a failed attempt or a
+  lockout), the app asks for the master password instead, which is never a
+  weaker proof. Dismissing the prompt cancels the export.
+- **The export is its own vault file.** It gets a fresh data key and is
+  sealed with a password chosen for the file (same Argon2id + AES-256-GCM
+  format), so it shares nothing with the live vault and stays readable after
+  the master password changes.
+- **The export dialog warns before writing anything:** the file holds every
+  key, only its password protects it and offline guessing is unlimited, a
+  forgotten password can't be reset, old exports outlive password changes,
+  and it shouldn't go through email, chat or shared folders. The person must
+  tick an acknowledgement before exporting.
+- **Import merges and never deletes.** New keys are added; a key in both
+  keeps whichever copy was edited last. A summary is shown before anything
+  is written. Import isn't gated, since it only adds data to an unlocked
+  vault.
+
+Implementation: `lib/src/ui/backup_flows.dart`, `lib/src/backup_platform.dart`,
+tests in `test/backup_test.dart`.
+
 ## What it protects against
 
 | Threat | Mitigation |
@@ -35,6 +59,7 @@ Implementation: `lib/src/vault/vault_crypto.dart`, tests in `test/vault_test.dar
 | Screenshots, screen recording, recent-apps preview (Android) | `FLAG_SECURE` |
 | Clipboard left holding a key | Auto-clear after a timeout; Android sensitive-clip flag |
 | Device left unlocked | Inactivity auto-lock, checked again on app resume |
+| Someone with the unlocked device exporting everything | Export needs the OS owner check or the master password |
 | Keyboard learning or suggestions capturing keys | IME suggestions and personalised learning turned off on secret fields |
 
 ## What it does not protect against
@@ -63,4 +88,3 @@ Implementation: `lib/src/vault/vault_crypto.dart`, tests in `test/vault_test.dar
    held in Android Keystore, Windows Hello or the macOS/iOS Keychain. The master
    password stays required after restarts and every N days.
 3. Printable recovery key, as one more DEK wrapper.
-4. Encrypted export and import.

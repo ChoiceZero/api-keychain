@@ -14,6 +14,8 @@ dependencies:
   # 1.9.0 fails to compile against the Android Gradle setup of Flutter 3.41;
   # 2.x needs Dart 3.12. Revisit when upgrading Flutter.
   dynamic_color: ">=1.8.1 <1.9.0"
+  local_auth: ^3.0.2
+  file_picker: ^13.4.1
 
 dev_dependencies:
   flutter_test:
