@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=API Keychain
+Comment=Encrypted vault for API keys
+Exec=api-keychain
+Icon=dev.apikeychain.api_keychain
+Terminal=false
+Categories=Utility;Security;
+StartupWMClass=dev.apikeychain.api_keychain

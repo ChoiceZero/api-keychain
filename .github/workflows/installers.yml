@@ -1,0 +1,148 @@
+# Builds the installers for one version and uploads them as artifacts.
+# Called by release.yml and prerelease.yml.
+name: Installers
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Full version, used in file names, e.g. 0.0.1 or 0.0.1.2.
+        required: true
+        type: string
+      build_name:
+        description: The x.x.x part, passed to flutter --build-name.
+        required: true
+        type: string
+      build_number:
+        description: Desktop build number; the y of a pre-release, else 0.
+        required: true
+        type: string
+      android_version_code:
+        description: Android versionCode; grows with every release.
+        required: true
+        type: string
+
+env:
+  FLUTTER_VERSION: 3.41.7
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgtk-3-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: >-
+          flutter build linux --release
+          --build-name=${{ inputs.build_name }}
+          --build-number=${{ inputs.build_number }}
+      - name: Package .deb and .tar.gz
+        run: |
+          bundle=build/linux/x64/release/bundle
+          mkdir -p dist
+          tar -czf "dist/api-keychain-$VERSION-linux-x64.tar.gz" -C "$bundle" .
+
+          # dpkg sorts 0.0.1.1 after 0.0.1, so a pre-release of 0.0.1 gets
+          # 0.0.1~pre1, which sorts before it.
+          deb_version=$VERSION
+          if [[ $VERSION != "${{ inputs.build_name }}" ]]; then
+            deb_version="${{ inputs.build_name }}~pre${{ inputs.build_number }}"
+          fi
+
+          pkg=build/deb
+          mkdir -p "$pkg/DEBIAN" "$pkg/opt/api-keychain" "$pkg/usr/bin" \
+            "$pkg/usr/share/applications" "$pkg/usr/share/icons/hicolor/scalable/apps"
+          cp -r "$bundle"/. "$pkg/opt/api-keychain/"
+          ln -s /opt/api-keychain/api_keychain "$pkg/usr/bin/api-keychain"
+          cp linux/packaging/dev.apikeychain.api_keychain.desktop "$pkg/usr/share/applications/"
+          cp assets/icon.svg "$pkg/usr/share/icons/hicolor/scalable/apps/dev.apikeychain.api_keychain.svg"
+          cat > "$pkg/DEBIAN/control" <<CONTROL
+          Package: api-keychain
+          Version: $deb_version
+          Architecture: amd64
+          Maintainer: ${{ github.repository_owner }} <${{ github.repository_owner }}@users.noreply.github.com>
+          Depends: libgtk-3-0t64 | libgtk-3-0
+          Installed-Size: $(du -sk "$pkg" | cut -f1)
+          Section: utils
+          Priority: optional
+          Homepage: https://github.com/${{ github.repository }}
+          Description: Encrypted vault for API keys
+           Stores API keys behind one master password and copies them in one tap.
+          CONTROL
+          dpkg-deb --build --root-owner-group "$pkg" "dist/api-keychain_${VERSION}_amd64.deb"
+          dpkg-deb --info "dist/api-keychain_${VERSION}_amd64.deb"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-linux
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: >-
+          flutter build windows --release
+          --build-name=${{ inputs.build_name }}
+          --build-number=${{ inputs.build_number }}
+      - name: Bundle the MSVC runtime
+        shell: pwsh
+        # Flutter apps need it, and not every PC has the redistributable.
+        run: |
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR\System32\$dll" build\windows\x64\runner\Release\
+          }
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
+            "/DAppVersion=${{ inputs.version }}" `
+            "/DSourceDir=$PWD\build\windows\x64\runner\Release" `
+            "/DOutputDir=$PWD\dist" `
+            windows\packaging\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-windows
+          path: dist/*
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: >-
+          flutter build apk --release
+          --build-name=${{ inputs.version }}
+          --build-number=${{ inputs.android_version_code }}
+      - run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/api-keychain-${{ inputs.version }}-android.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-android
+          path: dist/*
+          if-no-files-found: error
