@@ -1,0 +1,83 @@
+# Run by hand from the Actions tab, on main. Publishes a pre-release, versioned x.x.x.y,
+# with the pull requests merged since the last pre-release.
+name: Pre-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Stable version x.x.x this pre-releases. Empty means the next release.
+        required: false
+        type: string
+
+# Release and pre-release runs share one queue, so two runs never pick the
+# same version.
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+      tag: ${{ steps.next.outputs.tag }}
+      previous_tag: ${{ steps.next.outputs.previous_tag }}
+      build_name: ${{ steps.next.outputs.build_name }}
+      build_number: ${{ steps.next.outputs.build_number }}
+      android_version_code: ${{ steps.next.outputs.android_version_code }}
+    steps:
+      - if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow on main."
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: next
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          .github/scripts/next-version.sh prerelease "$VERSION" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    uses: ./.github/workflows/installers.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+      build_name: ${{ needs.version.outputs.build_name }}
+      build_number: ${{ needs.version.outputs.build_number }}
+      android_version_code: ${{ needs.version.outputs.android_version_code }}
+
+  publish:
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
+      VERSION: ${{ needs.version.outputs.version }}
+      PREVIOUS_TAG: ${{ needs.version.outputs.previous_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installer-*
+          path: dist
+          merge-multiple: true
+      - run: (cd dist && sha256sum * > SHA256SUMS.txt)
+      - run: RELEASE_TAG="$TAG" .github/scripts/release-notes.sh "$PREVIOUS_TAG" "$GITHUB_SHA" > notes.md
+      - run: |
+          gh release create "$TAG" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "$VERSION" \
+            --notes-file notes.md \
+            --prerelease --latest=false

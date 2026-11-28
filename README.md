@@ -39,6 +39,19 @@ Before publishing to the Play Store, configure a release signing key in
 `android/app/build.gradle.kts`. It currently signs release builds with the
 debug key.
 
+## Releases
+
+Two manual workflows in the Actions tab build installers from `main` and
+publish them as a GitHub release: a Windows setup `.exe`, a Linux `.deb` and
+`.tar.gz`, and an Android `.apk`.
+
+- **Release** publishes `x.x.y`, bumping `y` of the last release (the first is
+  `0.0.1`). Its notes list the pull requests merged since the last release.
+  Enter a version to change `x.x`, e.g. `0.1.0`.
+- **Pre-release** publishes `x.x.x.y`, a pre-release of the next release (the
+  first is `0.0.1.1`). Its notes list the pull requests merged since the last
+  pre-release.
+
 Icons are generated from `assets/icon.png` with `dart run flutter_launcher_icons`.
 
 ## Where data lives
