@@ -94,6 +94,9 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - run: flutter pub get
+      # Regenerate the app and installer icons from assets/icon.png.
+      - run: dart run flutter_launcher_icons
       - run: >-
           flutter build windows --release
           --build-name=${{ inputs.build_name }}
@@ -134,6 +137,9 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
+      - run: flutter pub get
+      # Regenerate the launcher icons from assets/icon.png.
+      - run: dart run flutter_launcher_icons
       - run: >-
           flutter build apk --release
           --build-name=${{ inputs.version }}

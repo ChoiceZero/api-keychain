@@ -52,7 +52,12 @@ publish them as a GitHub release: a Windows setup `.exe`, a Linux `.deb` and
   first is `0.0.1.1`). Its notes list the pull requests merged since the last
   pre-release.
 
-Icons are generated from `assets/icon.png` with `dart run flutter_launcher_icons`.
+The logo is the app's own key icon on its teal tile: `assets/icon.svg`, with
+`assets/icon.png` and `assets/icon_foreground.png` (Android adaptive icon) as
+1024 px renders. The installer workflow regenerates the Android and Windows
+icons from them with `dart run flutter_launcher_icons`, and the Linux `.deb`
+ships `assets/icon.svg`. Run the same command locally to update the committed
+platform icons, including iOS and macOS.
 
 ## Where data lives
 

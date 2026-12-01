@@ -30,12 +30,12 @@ flutter:
 flutter_launcher_icons:
   image_path: assets/icon.png
   android: true
-  adaptive_icon_background: "#0d9488"
+  adaptive_icon_background: "#9ef2e6"
   adaptive_icon_foreground: assets/icon_foreground.png
   min_sdk_android: 21
   ios: true
   remove_alpha_ios: true
-  background_color_ios: "#0d9488"
+  background_color_ios: "#9ef2e6"
   windows:
     generate: true
     image_path: assets/icon.png
