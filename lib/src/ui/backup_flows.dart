@@ -20,16 +20,16 @@ void _snack(BuildContext context, String text) {
 
 String _keys(int n) => n == 1 ? '1 key' : '$n keys';
 
-/// Confirms the device owner before an export: the OS check (biometrics or
-/// the device PIN/password) where there is one, otherwise the master password.
-Future<bool> _confirmOwner(
+/// Confirms the device owner before a sensitive action: the OS check
+/// (biometrics or the device PIN/password) where there is one, otherwise the
+/// master password. [action] completes "Confirm it’s you to …".
+Future<bool> confirmOwner(
   BuildContext context,
   VaultController vault,
-  BackupPlatform platform,
-) async {
-  final result = await platform.authenticate(
-    'Confirm it’s you to export your API keys',
-  );
+  BackupPlatform platform, {
+  required String action,
+}) async {
+  final result = await platform.authenticate('Confirm it’s you to $action');
   if (!context.mounted || vault.status != VaultStatus.unlocked) return false;
   return switch (result) {
     DeviceAuthResult.verified => true,
@@ -37,7 +37,7 @@ Future<bool> _confirmOwner(
     DeviceAuthResult.unavailable =>
       await showDialog<bool>(
             context: context,
-            builder: (_) => _MasterPasswordDialog(vault: vault),
+            builder: (_) => _MasterPasswordDialog(vault: vault, action: action),
           ) ??
           false,
   };
@@ -48,7 +48,13 @@ Future<void> exportVault(
   VaultController vault,
   BackupPlatform platform,
 ) async {
-  if (!await _confirmOwner(context, vault, platform) || !context.mounted) {
+  if (!await confirmOwner(
+        context,
+        vault,
+        platform,
+        action: 'export your API keys',
+      ) ||
+      !context.mounted) {
     return;
   }
   final count = vault.entries.length;
@@ -147,9 +153,10 @@ Widget _busyLabel(bool busy, String label) => busy
     : Text(label);
 
 class _MasterPasswordDialog extends StatefulWidget {
-  const _MasterPasswordDialog({required this.vault});
+  const _MasterPasswordDialog({required this.vault, required this.action});
 
   final VaultController vault;
+  final String action;
 
   @override
   State<_MasterPasswordDialog> createState() => _MasterPasswordDialogState();
@@ -195,9 +202,9 @@ class _MasterPasswordDialogState extends State<_MasterPasswordDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'This device can’t check your fingerprint, face or screen lock, '
-              'so enter your master password to export.',
+              'so enter your master password to ${widget.action}.',
             ),
             const SizedBox(height: 16),
             PasswordField(

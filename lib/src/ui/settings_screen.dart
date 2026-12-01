@@ -37,6 +37,17 @@ class SettingsScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _SettingsGroup(
+                              title: 'Appearance',
+                              children: [
+                                _ThemeColorSetting(
+                                  selected: s.themeColor,
+                                  onChanged: (c) => vault.updateSettings(
+                                    s.copyWith(themeColor: c),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            _SettingsGroup(
                               title: 'Security',
                               children: [
                                 _ChoiceSetting(
@@ -324,6 +335,124 @@ class _ChoiceSetting extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A row of color swatches that pick the app's theme color.
+class _ThemeColorSetting extends StatelessWidget {
+  const _ThemeColorSetting({required this.selected, required this.onChanged});
+
+  final int selected;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          leading: const _SettingIcon(Icons.palette_outlined),
+          title: const Text('Theme color'),
+          subtitle: Text(VaultSettings.themeColorChoices[selected]!),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (final MapEntry(key: color, value: name)
+                  in VaultSettings.themeColorChoices.entries)
+                Tooltip(
+                  message: name,
+                  child: Semantics(
+                    label: '$name theme color',
+                    selected: color == selected,
+                    button: true,
+                    child: InkResponse(
+                      onTap: () => onChanged(color),
+                      radius: 26,
+                      child: _Swatch(
+                        color: color == VaultSettings.systemThemeColor
+                            ? null
+                            : Color(color),
+                        selected: color == selected,
+                        scheme: scheme,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  const _Swatch({
+    required this.color,
+    required this.selected,
+    required this.scheme,
+  });
+
+  /// Null for the system color, drawn as a color wheel.
+  final Color? color;
+  final bool selected;
+  final ColorScheme scheme;
+
+  static const _wheel = SweepGradient(
+    colors: [
+      Color(0xFF0D9488),
+      Color(0xFF1E88E5),
+      Color(0xFF7E57C2),
+      Color(0xFFD81B60),
+      Color(0xFFF4511E),
+      Color(0xFFFFB300),
+      Color(0xFF43A047),
+      Color(0xFF0D9488),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final color = this.color;
+    final onFill =
+        color == null ||
+            ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+        ? Colors.white
+        : Colors.black;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      width: 44,
+      height: 44,
+      padding: EdgeInsets.all(selected ? 3 : 0),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: selected ? scheme.onSurface : Colors.transparent,
+          width: 2,
+        ),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: color,
+          gradient: color == null ? _wheel : null,
+        ),
+        child: Icon(
+          selected
+              ? Icons.check
+              : color == null
+              ? Icons.auto_awesome_outlined
+              : null,
+          size: 20,
+          color: onFill,
+        ),
+      ),
     );
   }
 }

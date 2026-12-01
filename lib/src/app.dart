@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'backup_platform.dart';
 import 'ui/auth_screens.dart';
 import 'ui/vault_screen.dart';
+import 'vault/api_key_entry.dart';
 import 'vault/vault_controller.dart';
 
-const _seed = Color(0xFF0D9488);
+/// Used for "System" where the platform has no accent color.
+const _fallbackSeed = Color(0xFF0D9488);
 
 class ApiKeychainApp extends StatefulWidget {
   const ApiKeychainApp({super.key, required this.controller, this.backup});
@@ -25,6 +27,7 @@ class _ApiKeychainAppState extends State<ApiKeychainApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
   late final AppLifecycleListener _lifecycle;
   VaultStatus _lastStatus = VaultStatus.loading;
+  late int _themeColor = _vault.themeColor;
 
   VaultController get _vault => widget.controller;
 
@@ -56,12 +59,22 @@ class _ApiKeychainAppState extends State<ApiKeychainApp> {
       _navigatorKey.currentState?.popUntil((route) => route.isFirst);
     }
     _lastStatus = _vault.status;
+    if (_vault.themeColor != _themeColor) {
+      setState(() => _themeColor = _vault.themeColor);
+    }
   }
 
   ThemeData _theme(ColorScheme? dynamicScheme, Brightness brightness) {
-    final scheme =
-        dynamicScheme?.harmonized() ??
-        ColorScheme.fromSeed(seedColor: _seed, brightness: brightness);
+    final scheme = _themeColor != VaultSettings.systemThemeColor
+        ? ColorScheme.fromSeed(
+            seedColor: Color(_themeColor),
+            brightness: brightness,
+          )
+        : dynamicScheme?.harmonized() ??
+              ColorScheme.fromSeed(
+                seedColor: _fallbackSeed,
+                brightness: brightness,
+              );
     return ThemeData(
       colorScheme: scheme,
       useMaterial3: true,

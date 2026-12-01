@@ -13,8 +13,12 @@ Built with Flutter for **Android, Windows, Linux**, plus macOS and iOS.
 - **Auto-lock** after inactivity (1–60 min), on resume, or with `Ctrl+L`.
 - **Android hardening**: screenshots and the recent-apps preview are blocked,
   and the app opts out of Android cloud backup.
-- **Material You**: uses dynamic color where the platform has it, otherwise a
-  teal theme; light and dark follow the system.
+- **Key details**: tap or long-press a key to see its spending limit, expiry
+  date, planned deletion date and notes. Keys that expire or are due for
+  deletion within a week are flagged in the list. Editing needs your
+  fingerprint, face, screen lock or master password.
+- **Material You**: uses dynamic color where the platform has it, or pick one
+  of ten theme colors in Settings; light and dark follow the system.
 - **Search** by name, service or notes; masked previews like `sk-p••••••••3f9a`.
 
 ![Screenshots](docs/screenshots/phone.png)

@@ -154,6 +154,23 @@ void main() {
       expect(vault.status, VaultStatus.unlocked);
     });
 
+    test('theme color persists and stays set after locking', () async {
+      await vault.create('pw-12345');
+      expect(vault.themeColor, VaultSettings.systemThemeColor);
+      await vault.updateSettings(
+        vault.settings.copyWith(themeColor: 0xFF7E57C2),
+      );
+      expect(vault.themeColor, 0xFF7E57C2);
+      vault.lock();
+      expect(vault.themeColor, 0xFF7E57C2, reason: 'lock screen keeps it');
+
+      final reopened = VaultController(storage, kdfParams: fastKdf);
+      await reopened.init();
+      await reopened.unlock('pw-12345');
+      expect(reopened.settings.themeColor, 0xFF7E57C2);
+      expect(reopened.themeColor, 0xFF7E57C2);
+    });
+
     test('change password', () async {
       await vault.create('first-pass');
       await vault.upsert(ApiKeyEntry.create(name: 'K', secret: 's'));
@@ -254,5 +271,60 @@ void main() {
     expect(long.maskedSecret, startsWith('sk-p'));
     expect(long.maskedSecret, endsWith('cdef'));
     expect(long.maskedSecret, isNot(contains('0123')));
+  });
+
+  group('ApiKeyEntry details', () {
+    test('spending limit and dates survive a JSON round trip', () {
+      final e = ApiKeyEntry.create(
+        name: 'Prod',
+        secret: 'sk-1',
+        notes: 'Billing team owns it',
+        spendingLimit: r'$50 / month',
+        expiresAt: DateTime.utc(2027, 3, 12),
+        deleteAt: DateTime.utc(2027, 4, 1),
+      );
+      final back = ApiKeyEntry.fromJson(
+        jsonDecode(jsonEncode(e.toJson())) as Map<String, dynamic>,
+      );
+      expect(back.notes, 'Billing team owns it');
+      expect(back.spendingLimit, r'$50 / month');
+      expect(back.expiresAt, DateTime.utc(2027, 3, 12));
+      expect(back.deleteAt, DateTime.utc(2027, 4, 1));
+    });
+
+    test('entries saved before these fields existed still load', () {
+      final old = ApiKeyEntry.fromJson({
+        'id': 'abc',
+        'name': 'Old',
+        'secret': 's',
+        'createdAt': '2026-01-01T00:00:00.000Z',
+        'updatedAt': '2026-01-01T00:00:00.000Z',
+      });
+      expect(old.spendingLimit, '');
+      expect(old.expiresAt, isNull);
+      expect(old.deleteAt, isNull);
+    });
+
+    test('copyWith can set and clear dates', () {
+      final e = ApiKeyEntry.create(
+        name: 'K',
+        secret: 's',
+        expiresAt: DateTime.utc(2027, 1, 1),
+      );
+      expect(e.copyWith(name: 'L').expiresAt, DateTime.utc(2027, 1, 1));
+      expect(e.copyWith(expiresAt: () => null).expiresAt, isNull);
+      expect(
+        e.copyWith(deleteAt: () => DateTime.utc(2027, 2, 2)).deleteAt,
+        DateTime.utc(2027, 2, 2),
+      );
+    });
+
+    test('unknown theme colors fall back to System', () {
+      expect(
+        VaultSettings.fromJson({'themeColor': 0xFF123456}).themeColor,
+        VaultSettings.systemThemeColor,
+      );
+      expect(VaultSettings.fromJson(null).themeColor, 0);
+    });
   });
 }

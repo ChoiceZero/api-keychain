@@ -30,6 +30,11 @@ class VaultController extends ChangeNotifier {
   List<ApiKeyEntry> get entries => _entries;
   VaultSettings get settings => _settings;
 
+  /// The color the app is themed with. Unlike [settings] it stays set after
+  /// locking, so the lock screen keeps the person's color.
+  int get themeColor => _themeColor;
+  int _themeColor = VaultSettings.systemThemeColor;
+
   Future<void> _saveChain = Future.value();
   Timer? _lockTimer;
   DateTime _lastActivity = DateTime.now();
@@ -71,6 +76,7 @@ class VaultController extends ChangeNotifier {
     } on WrongPasswordException {
       return false;
     }
+    _themeColor = _settings.themeColor;
     _onUnlocked();
     return true;
   }
@@ -101,6 +107,7 @@ class VaultController extends ChangeNotifier {
   Future<void> updateSettings(VaultSettings settings) async {
     _requireUnlocked();
     _settings = settings;
+    _themeColor = settings.themeColor;
     notifyListeners();
     await _persist();
   }
