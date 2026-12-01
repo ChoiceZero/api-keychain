@@ -95,6 +95,11 @@ class _VaultScreenState extends State<VaultScreen> {
           ),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: _openEditor,
+            // Flat: no shadow outlining the button in any state.
+            elevation: 0,
+            focusElevation: 0,
+            hoverElevation: 0,
+            highlightElevation: 0,
             icon: const Icon(Icons.add),
             label: const Text('Add key'),
           ),
