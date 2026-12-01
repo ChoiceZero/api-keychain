@@ -14,131 +14,270 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    Widget header(String text) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-      child: Text(
-        text,
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: theme.colorScheme.primary,
-        ),
-      ),
-    );
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
       body: ListenableBuilder(
         listenable: vault,
         builder: (context, _) {
           final s = vault.settings;
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: ListView(
-                children: [
-                  header('Security'),
-                  ListTile(
-                    leading: const Icon(Icons.timer_outlined),
-                    title: const Text('Auto-lock'),
-                    subtitle: const Text('Lock after this much inactivity'),
-                    trailing: DropdownButton<int>(
-                      value: s.autoLockMinutes,
-                      underline: const SizedBox(),
-                      items: [
-                        for (final m in VaultSettings.autoLockChoices)
-                          DropdownMenuItem(
-                            value: m,
-                            child: Text(m == 60 ? '1 hour' : '$m min'),
-                          ),
-                      ],
-                      onChanged: (m) =>
-                          vault.updateSettings(s.copyWith(autoLockMinutes: m)),
-                    ),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.content_paste_off_outlined),
-                    title: const Text('Clear clipboard'),
-                    subtitle: const Text('Wipe a copied key after'),
-                    trailing: DropdownButton<int>(
-                      value: s.clipboardClearSeconds,
-                      underline: const SizedBox(),
-                      items: [
-                        for (final sec in VaultSettings.clipboardChoices)
-                          DropdownMenuItem(
-                            value: sec,
-                            child: Text(
-                              sec >= 60 ? '${sec ~/ 60} min' : '$sec s',
+          final hasKeys = vault.entries.isNotEmpty;
+          return CustomScrollView(
+            slivers: [
+              const SliverAppBar.large(title: Text('Settings')),
+              SliverSafeArea(
+                top: false,
+                sliver: SliverToBoxAdapter(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _SettingsGroup(
+                              title: 'Security',
+                              children: [
+                                _ChoiceSetting(
+                                  icon: Icons.timer_outlined,
+                                  title: 'Auto-lock',
+                                  subtitle: 'Lock after this much inactivity',
+                                  choices: VaultSettings.autoLockChoices,
+                                  selected: s.autoLockMinutes,
+                                  label: (m) => m == 60 ? '1 hour' : '$m min',
+                                  onChanged: (m) => vault.updateSettings(
+                                    s.copyWith(autoLockMinutes: m),
+                                  ),
+                                ),
+                                _ChoiceSetting(
+                                  icon: Icons.content_paste_off_outlined,
+                                  title: 'Clear clipboard',
+                                  subtitle: 'Wipe a copied key after',
+                                  choices: VaultSettings.clipboardChoices,
+                                  selected: s.clipboardClearSeconds,
+                                  label: (sec) =>
+                                      sec >= 60 ? '${sec ~/ 60} min' : '$sec s',
+                                  onChanged: (sec) => vault.updateSettings(
+                                    s.copyWith(clipboardClearSeconds: sec),
+                                  ),
+                                ),
+                                ListTile(
+                                  leading: const _SettingIcon(Icons.password),
+                                  title: const Text('Change master password'),
+                                  onTap: () => showDialog<void>(
+                                    context: context,
+                                    builder: (_) =>
+                                        _ChangePasswordDialog(vault: vault),
+                                  ),
+                                ),
+                                ListTile(
+                                  leading: const _SettingIcon(
+                                    Icons.lock_outline,
+                                  ),
+                                  title: const Text('Lock now'),
+                                  onTap: vault.lock,
+                                ),
+                              ],
                             ),
-                          ),
-                      ],
-                      onChanged: (sec) => vault.updateSettings(
-                        s.copyWith(clipboardClearSeconds: sec),
+                            _SettingsGroup(
+                              title: 'Backup',
+                              children: [
+                                ListTile(
+                                  enabled: hasKeys,
+                                  leading: _SettingIcon(
+                                    Icons.file_upload_outlined,
+                                    enabled: hasKeys,
+                                  ),
+                                  title: const Text('Export encrypted backup'),
+                                  subtitle: Text(
+                                    hasKeys
+                                        ? 'Needs your fingerprint, face, '
+                                              'screen lock or master password'
+                                        : 'No keys to export yet',
+                                  ),
+                                  onTap: () =>
+                                      exportVault(context, vault, backup),
+                                ),
+                                ListTile(
+                                  leading: const _SettingIcon(
+                                    Icons.file_download_outlined,
+                                  ),
+                                  title: const Text('Import backup'),
+                                  subtitle: const Text(
+                                    'Add keys from an export file. '
+                                    'Nothing is deleted.',
+                                  ),
+                                  onTap: () =>
+                                      importVault(context, vault, backup),
+                                ),
+                              ],
+                            ),
+                            _SettingsGroup(
+                              title: 'Storage',
+                              children: [
+                                ListTile(
+                                  leading: const _SettingIcon(
+                                    Icons.folder_outlined,
+                                  ),
+                                  title: const Text('Vault file'),
+                                  subtitle: SelectableText(
+                                    vault.storage.description,
+                                  ),
+                                ),
+                                const ListTile(
+                                  enabled: false,
+                                  leading: _SettingIcon(
+                                    Icons.cloud_sync_outlined,
+                                    enabled: false,
+                                  ),
+                                  title: Text('Cloud sync'),
+                                  subtitle: Text(
+                                    'Coming soon — end-to-end encrypted',
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const _SettingsGroup(
+                              title: 'About',
+                              children: [
+                                ListTile(
+                                  leading: _SettingIcon(Icons.shield_outlined),
+                                  title: Text('Encryption'),
+                                  subtitle: Text(
+                                    'AES-256-GCM. Key derived from your master '
+                                    'password with Argon2id. Nothing leaves '
+                                    'this device unless you export it.',
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                  ListTile(
-                    leading: const Icon(Icons.password),
-                    title: const Text('Change master password'),
-                    onTap: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => _ChangePasswordDialog(vault: vault),
-                    ),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.lock_outline),
-                    title: const Text('Lock now'),
-                    onTap: vault.lock,
-                  ),
-                  header('Backup'),
-                  ListTile(
-                    enabled: vault.entries.isNotEmpty,
-                    leading: const Icon(Icons.file_upload_outlined),
-                    title: const Text('Export encrypted backup'),
-                    subtitle: Text(
-                      vault.entries.isEmpty
-                          ? 'No keys to export yet'
-                          : 'Needs your fingerprint, face, screen lock or '
-                                'master password',
-                    ),
-                    onTap: () => exportVault(context, vault, backup),
-                  ),
-                  ListTile(
-                    leading: const Icon(Icons.file_download_outlined),
-                    title: const Text('Import backup'),
-                    subtitle: const Text(
-                      'Add keys from an export file. Nothing is deleted.',
-                    ),
-                    onTap: () => importVault(context, vault, backup),
-                  ),
-                  header('Storage'),
-                  ListTile(
-                    leading: const Icon(Icons.folder_outlined),
-                    title: const Text('Vault file'),
-                    subtitle: SelectableText(vault.storage.description),
-                  ),
-                  const ListTile(
-                    enabled: false,
-                    leading: Icon(Icons.cloud_sync_outlined),
-                    title: Text('Cloud sync'),
-                    subtitle: Text('Coming soon — end-to-end encrypted'),
-                  ),
-                  header('About'),
-                  const ListTile(
-                    leading: Icon(Icons.shield_outlined),
-                    title: Text('Encryption'),
-                    subtitle: Text(
-                      'AES-256-GCM. Key derived from your master password '
-                      'with Argon2id. Nothing leaves this device unless you '
-                      'export it.',
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
+                ),
               ),
-            ),
+            ],
           );
         },
       ),
+    );
+  }
+}
+
+/// A titled Material 3 segmented list: each item sits on its own surface,
+/// with large corners on the outside of the group and small ones inside.
+class _SettingsGroup extends StatelessWidget {
+  const _SettingsGroup({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    const outer = Radius.circular(24);
+    const inner = Radius.circular(4);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+          child: Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              color: theme.colorScheme.primary,
+            ),
+          ),
+        ),
+        for (final (i, child) in children.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 2),
+            child: Material(
+              color: theme.colorScheme.surfaceContainer,
+              borderRadius: BorderRadius.vertical(
+                top: i == 0 ? outer : inner,
+                bottom: i == children.length - 1 ? outer : inner,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: child,
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Leading icon in a tonal circle.
+class _SettingIcon extends StatelessWidget {
+  const _SettingIcon(this.icon, {this.enabled = true});
+
+  final IconData icon;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return CircleAvatar(
+      backgroundColor: enabled
+          ? scheme.secondaryContainer
+          : scheme.onSurface.withValues(alpha: 0.12),
+      foregroundColor: enabled
+          ? scheme.onSecondaryContainer
+          : scheme.onSurface.withValues(alpha: 0.38),
+      child: Icon(icon),
+    );
+  }
+}
+
+/// A setting with a few fixed choices, picked with a segmented button.
+class _ChoiceSetting extends StatelessWidget {
+  const _ChoiceSetting({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.choices,
+    required this.selected,
+    required this.label,
+    required this.onChanged,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final List<int> choices;
+  final int selected;
+  final String Function(int) label;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        ListTile(
+          leading: _SettingIcon(icon),
+          title: Text(title),
+          subtitle: Text(subtitle),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: SegmentedButton<int>(
+            expandedInsets: EdgeInsets.zero,
+            showSelectedIcon: false,
+            style: const ButtonStyle(
+              padding: WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 4),
+              ),
+            ),
+            segments: [
+              for (final c in choices)
+                ButtonSegment(value: c, label: Text(label(c))),
+            ],
+            selected: {selected},
+            onSelectionChanged: (s) => onChanged(s.single),
+          ),
+        ),
+      ],
     );
   }
 }
