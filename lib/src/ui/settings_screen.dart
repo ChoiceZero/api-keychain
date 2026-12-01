@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../app_info.dart';
 import '../backup_platform.dart';
 import '../vault/api_key_entry.dart';
 import '../vault/vault_controller.dart';
@@ -136,16 +138,44 @@ class SettingsScreen extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            const _SettingsGroup(
+                            _SettingsGroup(
                               title: 'About',
                               children: [
+                                const ListTile(
+                                  leading: _SettingIcon(Icons.key_outlined),
+                                  title: Text(AppInfo.name),
+                                  subtitle: Text(AppInfo.versionLabel),
+                                ),
                                 ListTile(
+                                  leading: const _SettingIcon(Icons.code),
+                                  title: const Text('Source code'),
+                                  subtitle: Text(
+                                    AppInfo.repositoryUrl.replaceFirst(
+                                      'https://',
+                                      '',
+                                    ),
+                                  ),
+                                  trailing: const Icon(Icons.open_in_new),
+                                  onTap: () => _openRepository(context),
+                                ),
+                                const ListTile(
                                   leading: _SettingIcon(Icons.shield_outlined),
                                   title: Text('Encryption'),
                                   subtitle: Text(
                                     'AES-256-GCM. Key derived from your master '
                                     'password with Argon2id. Nothing leaves '
                                     'this device unless you export it.',
+                                  ),
+                                ),
+                                ListTile(
+                                  leading: const _SettingIcon(
+                                    Icons.description_outlined,
+                                  ),
+                                  title: const Text('Open-source licenses'),
+                                  onTap: () => showLicensePage(
+                                    context: context,
+                                    applicationName: AppInfo.name,
+                                    applicationVersion: AppInfo.versionLabel,
                                   ),
                                 ),
                               ],
@@ -161,6 +191,22 @@ class SettingsScreen extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+Future<void> _openRepository(BuildContext context) async {
+  final messenger = ScaffoldMessenger.of(context);
+  var opened = false;
+  try {
+    opened = await launchUrl(
+      Uri.parse(AppInfo.repositoryUrl),
+      mode: LaunchMode.externalApplication,
+    );
+  } catch (_) {}
+  if (!opened) {
+    messenger.showSnackBar(
+      const SnackBar(content: Text("Couldn't open ${AppInfo.repositoryUrl}")),
     );
   }
 }

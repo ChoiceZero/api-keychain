@@ -44,6 +44,7 @@ jobs:
           flutter build linux --release
           --build-name=${{ inputs.build_name }}
           --build-number=${{ inputs.build_number }}
+          --dart-define=APP_VERSION=${{ inputs.version }}
       - name: Package .deb and .tar.gz
         run: |
           bundle=build/linux/x64/release/bundle
@@ -98,6 +99,7 @@ jobs:
           flutter build windows --release
           --build-name=${{ inputs.build_name }}
           --build-number=${{ inputs.build_number }}
+          --dart-define=APP_VERSION=${{ inputs.version }}
       - name: Bundle the MSVC runtime
         shell: pwsh
         # Flutter apps need it, and not every PC has the redistributable.
@@ -138,6 +140,7 @@ jobs:
           flutter build apk --release
           --build-name=${{ inputs.version }}
           --build-number=${{ inputs.android_version_code }}
+          --dart-define=APP_VERSION=${{ inputs.version }}
       - run: |
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk "dist/api-keychain-${{ inputs.version }}-android.apk"
