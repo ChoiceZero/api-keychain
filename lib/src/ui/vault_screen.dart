@@ -5,6 +5,8 @@ import '../backup_platform.dart';
 import '../secure_clipboard.dart';
 import '../vault/api_key_entry.dart';
 import '../vault/vault_controller.dart';
+import 'dates.dart';
+import 'entry_details.dart';
 import 'entry_editor.dart';
 import 'settings_screen.dart';
 
@@ -46,11 +48,23 @@ class _VaultScreenState extends State<VaultScreen> {
 
   VaultController get _vault => widget.vault;
 
-  void _openEditor([ApiKeyEntry? entry]) {
+  void _addKey() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        fullscreenDialog: entry == null,
-        builder: (_) => EntryEditorPage(vault: _vault, entry: entry),
+        fullscreenDialog: true,
+        builder: (_) => EntryEditorPage(vault: _vault),
+      ),
+    );
+  }
+
+  void _openDetails(ApiKeyEntry entry) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => EntryDetailsPage(
+          vault: _vault,
+          platform: widget.backup,
+          entryId: entry.id,
+        ),
       ),
     );
   }
@@ -70,9 +84,8 @@ class _VaultScreenState extends State<VaultScreen> {
         const SingleActivator(LogicalKeyboardKey.keyL, control: true):
             _vault.lock,
         const SingleActivator(LogicalKeyboardKey.keyL, meta: true): _vault.lock,
-        const SingleActivator(LogicalKeyboardKey.keyN, control: true):
-            _openEditor,
-        const SingleActivator(LogicalKeyboardKey.keyN, meta: true): _openEditor,
+        const SingleActivator(LogicalKeyboardKey.keyN, control: true): _addKey,
+        const SingleActivator(LogicalKeyboardKey.keyN, meta: true): _addKey,
       },
       child: Focus(
         autofocus: true,
@@ -94,7 +107,7 @@ class _VaultScreenState extends State<VaultScreen> {
             ],
           ),
           floatingActionButton: FloatingActionButton.extended(
-            onPressed: _openEditor,
+            onPressed: _addKey,
             icon: const Icon(Icons.add),
             label: const Text('Add key'),
           ),
@@ -135,7 +148,7 @@ class _VaultScreenState extends State<VaultScreen> {
                                 itemCount: shown.length,
                                 itemBuilder: (context, i) => _EntryTile(
                                   entry: shown[i],
-                                  onTap: () => _openEditor(shown[i]),
+                                  onOpen: () => _openDetails(shown[i]),
                                   onCopy: () =>
                                       copySecret(context, _vault, shown[i]),
                                 ),
@@ -156,12 +169,14 @@ class _VaultScreenState extends State<VaultScreen> {
 class _EntryTile extends StatelessWidget {
   const _EntryTile({
     required this.entry,
-    required this.onTap,
+    required this.onOpen,
     required this.onCopy,
   });
 
   final ApiKeyEntry entry;
-  final VoidCallback onTap;
+
+  /// Opens the details view, on tap or long-press.
+  final VoidCallback onOpen;
   final VoidCallback onCopy;
 
   @override
@@ -169,32 +184,64 @@ class _EntryTile extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final label = entry.service.isNotEmpty ? entry.service : entry.name;
+    final notice = entryNotice(entry);
     return Card.filled(
       margin: const EdgeInsets.symmetric(vertical: 4),
       color: scheme.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-        onTap: onTap,
+        onTap: onOpen,
+        onLongPress: onOpen,
         leading: CircleAvatar(
           backgroundColor: scheme.secondaryContainer,
           foregroundColor: scheme.onSecondaryContainer,
           child: Text(label.characters.first.toUpperCase()),
         ),
         title: Text(entry.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text.rich(
-          TextSpan(
-            children: [
-              if (entry.service.isNotEmpty)
-                TextSpan(text: '${entry.service} · '),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text.rich(
               TextSpan(
-                text: entry.maskedSecret,
-                style: const TextStyle(fontFamily: 'monospace'),
+                children: [
+                  if (entry.service.isNotEmpty)
+                    TextSpan(text: '${entry.service} · '),
+                  TextSpan(
+                    text: entry.maskedSecret,
+                    style: const TextStyle(fontFamily: 'monospace'),
+                  ),
+                ],
               ),
-            ],
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (notice != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.schedule,
+                      size: 14,
+                      color: urgencyColor(scheme, notice.$2),
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        notice.$1,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: urgencyColor(scheme, notice.$2),
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ),
         trailing: IconButton.filledTonal(
           tooltip: 'Copy key',
