@@ -53,11 +53,12 @@ publish them as a GitHub release: a Windows setup `.exe`, a Linux `.deb` and
   pre-release.
 
 The logo is the app's own key icon on its teal tile: `assets/icon.svg`, with
-`assets/icon.png` and `assets/icon_foreground.png` (Android adaptive icon) as
+`assets/icon.png`, `assets/icon_foreground.png` (Android adaptive icon) and
+`assets/icon_ios.png` (full square, since iOS rounds the corners itself) as
 1024 px renders. The installer workflow regenerates the Android and Windows
 icons from them with `dart run flutter_launcher_icons`, and the Linux `.deb`
-ships `assets/icon.svg`. Run the same command locally to update the committed
-platform icons, including iOS and macOS.
+ships `assets/icon.svg`. After changing the logo, run the same command locally
+and commit the platform icons it updates, including iOS and macOS.
 
 ## Where data lives
 
