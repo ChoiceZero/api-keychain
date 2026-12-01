@@ -66,12 +66,33 @@ class _ApiKeychainAppState extends State<ApiKeychainApp> {
       colorScheme: scheme,
       useMaterial3: true,
       visualDensity: VisualDensity.adaptivePlatformDensity,
-      inputDecorationTheme: const InputDecorationTheme(
-        border: OutlineInputBorder(),
-      ),
+      inputDecorationTheme: _inputTheme(scheme),
       snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
       ),
+    );
+  }
+
+  /// Material 3 filled text fields in rounded containers. The bottom indicator
+  /// only shows for focus and errors.
+  InputDecorationTheme _inputTheme(ColorScheme scheme) {
+    UnderlineInputBorder border([Color? color, double width = 1]) =>
+        UnderlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: color == null
+              ? BorderSide.none
+              : BorderSide(color: color, width: width),
+        );
+
+    return InputDecorationTheme(
+      filled: true,
+      fillColor: scheme.surfaceContainerHighest,
+      border: border(),
+      enabledBorder: border(),
+      disabledBorder: border(),
+      focusedBorder: border(scheme.primary, 2),
+      errorBorder: border(scheme.error),
+      focusedErrorBorder: border(scheme.error, 2),
     );
   }
 
